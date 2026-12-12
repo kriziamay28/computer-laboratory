@@ -22,8 +22,20 @@ const f12=t=>{const a=t.split(':'),h=+a[0];return (h%12||12)+':'+a[1]+(h>=12?' P
 const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Manila'}).format(new Date());
 const dowOf=d=>new Date(d+'T12:00:00').getDay();
 let admin=false;
-function load(){try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){return[]}}
-function save(a){try{localStorage.setItem(KEY,JSON.stringify(a));return true}catch(e){$('#out').insertAdjacentHTML('afterbegin','<p class="bad">Could not save records in this browser.</p>');return false}}
+let RECS=[],DB=null;
+function lload(){try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){return[]}}
+function lsave(a){try{localStorage.setItem(KEY,JSON.stringify(a));return true}catch(e){return false}}
+RECS=lload();
+const load=()=>RECS;
+function msg(t){$('#out').insertAdjacentHTML('afterbegin','<p class="bad">'+esc(t)+'</p>')}
+function setStat(on){const e=$('#stat');if(e)e.textContent=on?'● Synced across devices':'Saved on this device only'}
+function refresh(){document.querySelector('section.on').id=='rec'?renderRec():renderLog()}
+// shared records (database) when available, otherwise this browser only
+async function put(r){if(DB){try{await DB.doc('records/'+r.id).set(r)}catch(e){msg('Could not save to the shared records. '+(e&&e.code=='invalid_argument'?'Your account may not be allowed to add records.':'Please try again.'));return false}RECS=RECS.filter(x=>x.id!=r.id).concat(r);return true}
+ RECS=RECS.filter(x=>x.id!=r.id).concat(r);return lsave(RECS)}
+async function rm(id){if(DB){try{await DB.doc('records/'+id).delete()}catch(e){msg('Could not delete that record.');return}}RECS=RECS.filter(x=>String(x.id)!=String(id));if(!DB)lsave(RECS)}
+(async()=>{setStat(false);try{if(!(window.claude&&claude.use))return;DB=await claude.use('db');if(!DB)return;
+ DB.collection('records').onSnapshot(sn=>{RECS=sn.docs.map(d=>d.data());setStat(true);refresh()},()=>{DB=null;RECS=lload();setStat(false)})}catch(e){DB=null}})();
 const teacher=()=>TEACHERS.find(x=>x.id==$('#tch').value);
 function mine(t){return SCH.filter(s=>{const r=t.r[s.sub];return r&&(r=='*'||r.includes(s.g))})}
 // ---- tabs
@@ -41,9 +53,9 @@ function renderLog(){const t=teacher(),g=$('#gr').value,date=$('#dt').value,o=$(
   o.innerHTML=`<div class="card"><b>${gl(g)} has no scheduled ${esc(t.role.split(' · ')[0])} class on ${DAYS[dow]}.</b><p class="mu">Scheduled days for ${gl(g)}:</p>${all.map(s=>`<div class="mu">${DAYS[s.d]} · ${esc(s.sub)}${s.sec?' · '+esc(s.sec):''} · ${f12(s.s)} – ${f12(s.e)}</div>`).join('')}<p class="mu">Change the date to the right day to log it.</p></div>`;return}
  o.innerHTML=`<h3>${DAYS[dow]}, ${esc(date)}</h3>`+L.map(s=>{const lg=done.some(r=>r.tid==t.id&&r.date==date&&r.i==s.i);
   return `<div class="ses"><div><b>${gl(s.g)}${s.sec?' – '+esc(s.sec):''}</b><div class="mu">${esc(s.sub)} · ${esc(t.name)}</div><div>Time in: <b>${f12(s.s)}</b> &nbsp; Time out: <b>${f12(s.e)}</b></div></div>${lg?'<span class="tag now">Logged ✓</span>':`<button class="p" data-log="${s.i}">Log attendance</button>`}</div>`}).join('')}
-$('#out').onclick=e=>{const b=e.target.closest('[data-log]');if(!b)return;const t=teacher(),s=SCH[+b.dataset.log],date=$('#dt').value,a=load();
- if(a.some(r=>r.tid==t.id&&r.date==date&&r.i==s.i))return;
- a.push({id:Date.now(),i:s.i,date,tid:t.id,teacher:t.name,sub:s.sub,grade:gl(s.g),sec:s.sec,tin:s.s,tout:s.e});if(save(a))renderLog()};
+$('#out').onclick=e=>{const b=e.target.closest('[data-log]');if(!b)return;const t=teacher(),s=SCH[+b.dataset.log],date=$('#dt').value;
+ if(RECS.some(r=>r.tid==t.id&&r.date==date&&r.i==s.i))return;b.disabled=true;
+ put({id:t.id+'_'+date+'_'+s.i,i:s.i,date,tid:t.id,teacher:t.name,sub:s.sub,grade:gl(s.g),sec:s.sec,tin:s.s,tout:s.e}).then(refresh)};
 // ---- records
 function fill(){const a=load(),ys=[...new Set(a.map(r=>r.date.slice(0,4)).concat([today().slice(0,4)]))].sort().reverse(),y=$('#fy').value,m=$('#fm').value,t=$('#ft').value;
  $('#fy').innerHTML='<option value="">All years</option>'+ys.map(v=>`<option>${v}</option>`).join('');
@@ -56,7 +68,7 @@ function renderRec(){fill();const G=groups(filt());$('#ast').textContent=admin?'
  $('#rl').innerHTML=G.length?G.map(g=>`<div class="card"><h2>${g.t} <span class="mu">· ${g.L.length} session${g.L.length>1?'s':''}</span></h2>${tbl(g.L,admin)}</div>`).join(''):'<div class="card mu">No records for this selection yet.</div>'}
 ['fy','fm','ft'].forEach(i=>$('#'+i).onchange=renderRec);
 $('#apin').onclick=()=>{admin=$('#pin').value==ADMIN_PIN;$('#pin').value='';renderRec();if(!admin)$('#ast').textContent='Incorrect PIN.'};
-$('#rl').onclick=e=>{const b=e.target.closest('[data-del]');if(!b)return;if(!b.dataset.sure){b.textContent='Tap again to confirm';b.dataset.sure=1;return}if(save(load().filter(r=>r.id!=b.dataset.del)))renderRec()};
+$('#rl').onclick=e=>{const b=e.target.closest('[data-del]');if(!b)return;if(!b.dataset.sure){b.textContent='Tap again to confirm';b.dataset.sure=1;return}rm(b.dataset.del).then(refresh)};
 async function dl(name,data,type){const b=data instanceof Blob?data:new Blob([data],{type});let x=null;try{if(window.claude&&claude.use)x=await claude.use('downloads')}catch(e){}
  if(x){try{await x.save({filename:name,data:b})}catch(e){}return}
  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
