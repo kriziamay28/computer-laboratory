@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Computer Laboratory Log – Gideon Academy</title>
+<meta name="claude:search" content="Computer laboratory attendance site for a school. A teacher picks their name and the grade they brought to the computer room, and the site fills in the scheduled time in and time out from the class schedule. Records are grouped by year and month and can be downloaded as CSV or a printable report. Similar to a lab logbook or room check-in app.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="style.css"></head><body>
+<header><h1>Computer Laboratory Log</h1><p>Gideon Academy · School Year 2026 – 2027</p></header>
+<nav id="nav"><button data-t="log" class="on">Log attendance</button><button data-t="rec">Records</button></nav>
+<main>
+<section id="log" class="on"><div class="card"><h2>Computer room attendance</h2>
+<p class="mu">Choose the teacher using the computer room and the grade that is with them. The time in and time out are filled in from the schedule.</p>
+<div class="row"><label>Teacher<select id="tch"></select></label><label>Grade<select id="gr"></select></label><label>Date<input type="date" id="dt"></label></div></div>
+<div id="out"></div></section>
+<section id="rec"><div class="card"><h2>Records</h2>
+<div class="row np"><select id="fy"></select><select id="fm"></select><select id="ft"></select><button id="csv">Download CSV</button><button id="rep" class="p">Download printable report</button></div>
+<p class="mu np">Open the downloaded report and print it (Ctrl/Cmd + P).</p>
+<div class="row np"><input id="pin" type="password" placeholder="Admin PIN (to delete entries)" size="24"><button id="apin">Unlock</button><span id="ast" class="mu"></span></div></div>
+<div id="rl"></div></section>
+</main>
+<script src="app.js"></script></body></html>
